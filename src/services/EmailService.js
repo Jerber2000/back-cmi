@@ -16,32 +16,38 @@ const transporte = nodemailer.createTransport({
     }
 });
 
-// Si hay RESEND_API_KEY configurada, el correo se envía vía la API HTTPS de
-// Resend (https://resend.com) en lugar de SMTP. Esto es necesario en redes
+// Si hay BREVO_API_KEY configurada, el correo se envía vía la API HTTPS de
+// Brevo (https://brevo.com) en lugar de SMTP. Esto es necesario en redes
 // (como la de la Municipalidad) donde el firewall bloquea los puertos SMTP
-// (25/465/587/2525) pero sí permite salida HTTPS normal (443).
-const usarResend = !!process.env.RESEND_API_KEY;
+// (25/465/587/2525) pero sí permite salida HTTPS normal (443). A diferencia
+// de otros proveedores, Brevo permite enviar a cualquier destinatario con
+// solo verificar un remitente por correo (sin necesidad de configurar DNS).
+const usarBrevo = !!process.env.BREVO_API_KEY;
 
 const enviarCorreo = async ({ to, subject, html, text }) => {
-    if (usarResend) {
-        const response = await fetch('https://api.resend.com/emails', {
+    if (usarBrevo) {
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
-                'Content-Type': 'application/json'
+                'api-key': process.env.BREVO_API_KEY,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
             },
             body: JSON.stringify({
-                from: process.env.EMAIL_FROM || `${process.env.NOMBRE_EMPRESA || 'CMI'} <onboarding@resend.dev>`,
-                to: [to],
+                sender: {
+                    name: process.env.NOMBRE_EMPRESA || 'CMI',
+                    email: process.env.EMAIL_FROM || process.env.EMAIL_USER
+                },
+                to: [{ email: to }],
                 subject,
-                html,
-                text
+                htmlContent: html,
+                textContent: text
             })
         });
 
         if (!response.ok) {
             const detalle = await response.text();
-            throw new Error(`Resend respondió ${response.status}: ${detalle}`);
+            throw new Error(`Brevo respondió ${response.status}: ${detalle}`);
         }
 
         return response.json();
