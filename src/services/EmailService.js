@@ -24,6 +24,14 @@ const transporte = nodemailer.createTransport({
 // solo verificar un remitente por correo (sin necesidad de configurar DNS).
 const usarBrevo = !!process.env.BREVO_API_KEY;
 
+// Acepta EMAIL_FROM tanto en formato "Nombre <correo@dominio>" como en
+// formato de correo simple ("correo@dominio"), ya que distintos proveedores
+// (SMTP/Resend vs. Brevo) esperan uno u otro.
+const extraerCorreoRemitente = (valor) => {
+    const match = valor?.match(/<(.+)>/);
+    return match ? match[1].trim() : valor?.trim();
+};
+
 const enviarCorreo = async ({ to, subject, html, text }) => {
     if (usarBrevo) {
         const response = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -36,7 +44,7 @@ const enviarCorreo = async ({ to, subject, html, text }) => {
             body: JSON.stringify({
                 sender: {
                     name: process.env.NOMBRE_EMPRESA || 'CMI',
-                    email: process.env.EMAIL_FROM || process.env.EMAIL_USER
+                    email: extraerCorreoRemitente(process.env.EMAIL_FROM) || process.env.EMAIL_USER
                 },
                 to: [{ email: to }],
                 subject,
